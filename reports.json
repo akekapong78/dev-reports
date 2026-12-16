@@ -28,6 +28,17 @@
         "goose_files": 74,
         "db_routines": 44
       }
+    },
+    {
+      "id": "carbonform-tgo-emission-update",
+      "project": "carbonform",
+      "feature": "TGO Emission Factor",
+      "title": "TGO Emission Factor Update (อบก. 2 ต.ค. 2569)",
+      "subtitle": "Selective announcement versioning (539 items: 473 changed, 20 new, 46 unchanged), preventing false recalculation storms, and reusable usp_sync_tgo_emission_factors.",
+      "date": "2026-11-24",
+      "status": "In Review",
+      "tags": ["TGO", "Emission Factor", "MSSQL", "Goose", ".NET Report"],
+      "path": "reports/carbonform/2026-11-24-tgo-emission-update.html"
     }
   ]
 }
