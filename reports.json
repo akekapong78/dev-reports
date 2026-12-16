@@ -1,0 +1,33 @@
+{
+  "owner": "akekapong78",
+  "title": "DEV // REPORTS",
+  "subtitle": "Engineering Architecture, Migration Plans & Technical Postmortems",
+  "projects": [
+    {
+      "id": "carbonform",
+      "name": "Carbonform",
+      "badge": "PEA // CORE",
+      "color": "#10b981",
+      "description": "GHG Accounting & Carbon Management Platform (Go + .NET + Next.js)"
+    }
+  ],
+  "reports": [
+    {
+      "id": "carbonform-mssql-to-postgresql",
+      "project": "carbonform",
+      "feature": "Database Migration",
+      "title": "MSSQL → PostgreSQL Migration Blueprint",
+      "subtitle": "Full-stack readiness assessment, 44 DB routines (SP/Trigger/Function/View) conversion strategy, and 5-phase cutover roadmap.",
+      "date": "2026-12-16",
+      "status": "Plan Ready",
+      "tags": ["MSSQL", "PostgreSQL", "Goose", "Go BE", ".NET BE", "PL/pgSQL"],
+      "path": "reports/carbonform/2026-12-16-mssql-to-postgresql.html",
+      "metrics": {
+        "go_modules": 21,
+        "dotnet_repos": 7,
+        "goose_files": 74,
+        "db_routines": 44
+      }
+    }
+  ]
+}

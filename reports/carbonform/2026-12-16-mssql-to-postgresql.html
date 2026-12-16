@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carbonform // MSSQL → PostgreSQL Migration Blueprint</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #07080d;
+      --surface: rgba(15, 18, 28, 0.78);
+      --surface-2: rgba(24, 28, 44, 0.85);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f4f4f5;
+      --muted: #9ca3af;
+      --cyan: #38bdf8;
+      --emerald: #10b981;
+      --violet: #a78bfa;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', 'Noto Sans Thai', sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 26px 26px;
+    }
+
+    .bg-glow {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(650px circle at 10% 10%, rgba(56, 189, 248, 0.11), transparent 60%),
+        radial-gradient(550px circle at 90% 25%, rgba(167, 139, 250, 0.10), transparent 60%),
+        radial-gradient(600px circle at 50% 90%, rgba(16, 185, 129, 0.08), transparent 60%);
+      pointer-events: none;
+    }
+
+    /* Sticky Nav */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(18px);
+      background: rgba(7, 8, 13, 0.82);
+      border-bottom: 1px solid var(--border);
+      padding: 0.85rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .back-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--cyan);
+      text-decoration: none;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(56, 189, 248, 0.08);
+      padding: 0.38rem 0.75rem;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+
+    .back-btn:hover { background: rgba(56, 189, 248, 0.18); }
+
+    .nav-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .mode-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      padding: 0.38rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      border-color: var(--violet);
+      background: rgba(167, 139, 250, 0.16);
+      color: #fff;
+    }
+
+    .slide-nav {
+      display: none;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+    }
+
+    body.slide-mode .slide-nav { display: flex; }
+
+    /* Container */
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 5rem;
+    }
+
+    /* Slide Section */
+    .slide {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 2.25rem;
+      margin-bottom: 2rem;
+      backdrop-filter: blur(14px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--cyan), var(--violet), var(--emerald));
+      opacity: 0.55;
+    }
+
+    body.slide-mode .slide {
+      display: none;
+      min-height: calc(100vh - 150px);
+    }
+
+    body.slide-mode .slide.active-slide {
+      display: block;
+      animation: fadeIn 0.25s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-kicker {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-size: clamp(1.9rem, 3.8vw, 3rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, #fff 0%, #cbd5e1 60%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    h2 {
+      font-size: 1.55rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: #fff;
+    }
+
+    h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 0.65rem;
+      color: var(--cyan);
+    }
+
+    p.lead {
+      color: var(--muted);
+      font-size: 1.02rem;
+      max-width: 820px;
+      margin-bottom: 1.75rem;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .kpi-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+
+    .kpi-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--emerald);
+      line-height: 1.1;
+    }
+
+    .kpi-val.cyan { color: var(--cyan); }
+    .kpi-val.violet { color: var(--violet); }
+    .kpi-val.amber { color: var(--amber); }
+
+    .kpi-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+    }
+
+    /* Info Grid */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.25rem;
+      margin-top: 1rem;
+    }
+
+    .box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+
+    .box ul {
+      padding-left: 1.2rem;
+      color: #d4d4d8;
+      font-size: 0.92rem;
+    }
+
+    .box li { margin-bottom: 0.45rem; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82em;
+      background: rgba(56, 189, 248, 0.1);
+      color: var(--cyan);
+      padding: 0.12rem 0.38rem;
+      border-radius: 4px;
+    }
+
+    pre {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      background: #0b0e17;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      overflow-x: auto;
+      color: #e2e8f0;
+      line-height: 1.5;
+    }
+
+    /* Mermaid Wrap */
+    .diagram-wrap {
+      background: #0b0e17;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-top: 1rem;
+      cursor: zoom-in;
+      position: relative;
+      overflow-x: auto;
+      transition: border-color 0.2s;
+    }
+
+    .diagram-wrap:hover { border-color: rgba(56, 189, 248, 0.45); }
+
+    .diagram-hint {
+      position: absolute;
+      top: 0.65rem;
+      right: 0.85rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 0.18rem 0.5rem;
+      border-radius: 4px;
+    }
+
+    /* Filter Pills */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .filter-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      padding: 0.38rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      border-color: var(--cyan);
+      color: #fff;
+      background: rgba(56, 189, 248, 0.15);
+    }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      max-height: 540px;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #0d111d;
+      text-align: left;
+      padding: 0.75rem 0.9rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 0.65rem 0.9rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      vertical-align: top;
+    }
+
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .badge {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .badge-high { background: rgba(251, 113, 133, 0.16); color: var(--rose); border: 1px solid rgba(251, 113, 133, 0.35); }
+    .badge-med { background: rgba(251, 191, 36, 0.16); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+    .badge-low { background: rgba(16, 185, 129, 0.16); color: var(--emerald); border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge-trg { background: rgba(167, 139, 250, 0.16); color: var(--violet); border: 1px solid rgba(167, 139, 250, 0.35); }
+
+    /* Zoom Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(5, 6, 10, 0.92);
+      backdrop-filter: blur(8px);
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .modal.open { display: flex; }
+
+    .modal-inner {
+      width: 94vw;
+      height: 88vh;
+      background: #0b0e17;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: auto;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: #fff;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <nav class="nav">
+    <div class="nav-left">
+      <a class="back-btn" href="../../index.html">← ALL REPORTS</a>
+      <span class="nav-title">CARBONFORM // DATABASE MIGRATION // 2026-12-16</span>
+    </div>
+    <div class="nav-controls">
+      <div class="slide-nav">
+        <button class="mode-btn" id="prev-slide">← PREV</button>
+        <span id="slide-counter">1 / 7</span>
+        <button class="mode-btn" id="next-slide">NEXT →</button>
+      </div>
+      <button class="mode-btn active" id="btn-scroll">SCROLL VIEW</button>
+      <button class="mode-btn" id="btn-slide">SLIDE DECK</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <!-- SLIDE 1: HERO -->
+    <section class="slide active-slide" data-slide="1">
+      <div class="slide-kicker">01 // EXECUTIVE OVERVIEW</div>
+      <h1>MSSQL → PostgreSQL<br>Migration Blueprint</h1>
+      <p class="lead">แผนการเตรียมความพร้อมและการย้ายฐานข้อมูลหลักของระบบ Carbonform (<code>bufferbox_dev</code>) จาก Microsoft SQL Server ไปยัง PostgreSQL ครอบคลุม Go Backend, .NET Backend, Goose Migrations และ Business Routines ทั้งหมด 44 รายการ</p>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-val cyan">21</div>
+          <div class="kpi-label">Go BE Internal Modules (<code>sqlx</code> + <code>go-mssqldb</code>)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">74</div>
+          <div class="kpi-label">Goose Migration Files (<code>./migrations</code>)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val violet">7</div>
+          <div class="kpi-label">.NET BE Repositories (<code>SqlClient</code> + <code>Dapper</code>)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val amber">44</div>
+          <div class="kpi-label">Unmanaged DB Routines (24 SPs, 9 Triggers, 6 Fns, 5 Views)</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="box">
+          <h3>🎯 เป้าหมายหลัก</h3>
+          <ul>
+            <li>ย้าย Database Engine จาก MSSQL ไปยัง PostgreSQL (เตรียม Staging/Dev บน VM <code>10.4.32.18</code>)</li>
+            <li>นำ <strong>Stored Procedures, Triggers, Functions, Views</strong> ทั้ง 44 ตัวเข้าสู่ Goose Version Control</li>
+            <li>Zero Data Loss &amp; Parity Check 100% ก่อน Cutover</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>⚠️ ความเสี่ยงสำคัญที่พบจากการสแกนโค้ดจริง</h3>
+          <ul>
+            <li>SP เดิม 24 ตัว + Trigger 9 ตัว <strong>ไม่ได้อยู่ใน Goose</strong> (ต้อง Dump &amp; Convert ทั้งหมด)</li>
+            <li>พบ <strong>13 SPs ไม่มี Reference ใน Go/.NET</strong> (ต้องแยกแยะ SQL Agent Job vs Legacy)</li>
+            <li>Go Handler มีการเช็ค error string ตรงๆ เช่น <code>err.Error() == "mssql..."</code></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: ARCHITECTURE BEFORE & AFTER -->
+    <section class="slide" data-slide="2">
+      <div class="slide-kicker">02 // ARCHITECTURE COMPARISON</div>
+      <h2>Before vs After Architecture</h2>
+      <p class="lead">เปรียบเทียบสถาปัตยกรรมการเชื่อมต่อฐานข้อมูลระหว่างระบบปัจจุบัน (MSSQL) และเป้าหมายใหม่ (PostgreSQL + Unified Goose Baseline)</p>
+      <div class="diagram-wrap" onclick="openZoom(this)">
+        <span class="diagram-hint">CLICK TO ZOOM</span>
+        <pre class="mermaid">
+flowchart LR
+  subgraph BEFORE["BEFORE: Current MSSQL Stack"]
+    direction TB
+    FE1["Next.js Frontend"] --> GO1["Go BE (go-mssqldb + sqlx)"]
+    FE1 --> NET1[".NET BE (SqlClient + Dapper)"]
+    GO1 --> DB1[("MSSQL bufferbox_dev")]
+    NET1 --> DB1
+    GOOSE1["74 Goose Files"] -.-> DB1
+    LEGACY["44 Routines (Unmanaged SP/TRG)"] -.-> DB1
+  end
+
+  subgraph AFTER["AFTER: Target PostgreSQL Stack"]
+    direction TB
+    FE2["Next.js Frontend"] --> GO2["Go BE (pgx/v5 + sqlx)"]
+    FE2 --> NET2[".NET BE (Npgsql + Dapper)"]
+    GO2 --> DB2[("PostgreSQL 16+")]
+    NET2 --> DB2
+    GOOSE2["Unified Goose Baseline (Schema + 44 PL/pgSQL)"] --> DB2
+  end
+
+  BEFORE ==> AFTER
+        </pre>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: CODEBASE IMPACT -->
+    <section class="slide" data-slide="3">
+      <div class="slide-kicker">03 // FULL-STACK IMPACT ANALYSIS</div>
+      <h2>Codebase Impact Matrix</h2>
+      <div class="two-col">
+        <div class="box">
+          <h3>🟦 Go Backend (<code>carbonform-main-go-be</code>)</h3>
+          <ul>
+            <li><strong>Driver:</strong> เปลี่ยน <code>github.com/denisenkom/go-mssqldb</code> → <code>github.com/jackc/pgx/v5/stdlib</code></li>
+            <li><strong>Placeholders:</strong> เปลี่ยน <code>@p1, @p2</code> → <code>$1, $2</code> หรือใช้ <code>sqlx.Rebind</code></li>
+            <li><strong>Repository Pattern:</strong> แยก <code>internal/*/mssql/mssql.go</code> ไว้แล้วทั้ง 21 modules — สร้าง/สลับเป็น <code>postgres</code> ได้เป็นสัดส่วน</li>
+            <li><strong>Error Handling:</strong> แก้จุดเช็ค string เช่นใน <code>internal/activity/handler/handler.go</code></li>
+            <li><strong>Config:</strong> ปรับ <code>configs/configs.go</code> และ <code>app/main.go</code> จาก <code>sqlserver://</code> เป็น <code>postgres://</code></li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>🟪 .NET Backend (<code>carbonform-main-dotnet-be</code>)</h3>
+          <ul>
+            <li><strong>Driver:</strong> เปลี่ยน <code>Microsoft.Data.SqlClient</code> (6.1.1) → <code>Npgsql</code></li>
+            <li><strong>Connection:</strong> ปรับ <code>Carbonform.Infrastructure/Connections/SQLConnection.cs</code></li>
+            <li><strong>7 Repositories:</strong> ตรวจ Raw SQL ใน Dapper (<code>CarbonFormReportRepository</code>, <code>CompanyRepository</code>, <code>ExportTemplateRepository</code>, <code>GreenOfficeRepository</code>, <code>SignificantRepository</code>, <code>TGOReportRepository</code>, <code>UserRepository</code>)</li>
+            <li><strong>Case Sensitivity:</strong> PostgreSQL แปลง unquoted identifier เป็น lowercase — ต้องเช็ค alias ให้ตรง DTO</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: COMPLETE 44 DB OBJECTS INVENTORY -->
+    <section class="slide" data-slide="4">
+      <div class="slide-kicker">04 // DATABASE ROUTINES INVENTORY (BUFFERBOX_DEV)</div>
+      <h2>44 Business Objects Inventory</h2>
+      <p class="lead">รายการ Stored Procedures, Triggers, Functions และ Views จริงจาก <code>bufferbox_dev</code> (ไม่รวม 8 diagram objects ของ SSMS)</p>
+
+      <div class="filter-bar" id="routine-filters">
+        <button class="filter-btn active" data-filter="ALL">ALL (44)</button>
+        <button class="filter-btn" data-filter="SP">STORED PROCS (24)</button>
+        <button class="filter-btn" data-filter="TRG">TRIGGERS (9)</button>
+        <button class="filter-btn" data-filter="ITVF">INLINE TVF (5)</button>
+        <button class="filter-btn" data-filter="FN">SCALAR FN (1)</button>
+        <button class="filter-btn" data-filter="VIEW">VIEWS (5)</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Object Name</th>
+              <th>Type</th>
+              <th>Complexity</th>
+              <th>Go / .NET Refs</th>
+              <th>T-SQL Features Detected</th>
+            </tr>
+          </thead>
+          <tbody id="routines-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: CONVERSION PLAYBOOK -->
+    <section class="slide" data-slide="5">
+      <div class="slide-kicker">05 // T-SQL → PL/pgSQL CONVERSION PLAYBOOK</div>
+      <h2>Syntax &amp; Pattern Translation</h2>
+      <div class="two-col">
+        <div class="box">
+          <h3>1. SP คืนตาราง → PG Function</h3>
+          <pre>-- MSSQL
+EXEC usp_get_kwh_by_ca_meter @p1, @p2
+
+-- PostgreSQL
+CREATE OR REPLACE FUNCTION usp_get_kwh_by_ca_meter(...)
+RETURNS TABLE (...) AS $$ ... $$ LANGUAGE plpgsql;
+
+SELECT * FROM usp_get_kwh_by_ca_meter($1, $2);</pre>
+        </div>
+        <div class="box">
+          <h3>2. Trigger: INSERTED/DELETED → NEW/OLD</h3>
+          <pre>-- MSSQL (Multi-row statement trigger)
+SELECT @id = id FROM INSERTED;
+
+-- PostgreSQL (Row-level trigger function)
+CREATE FUNCTION trg_activity_log_fn() RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO activity_log (...) VALUES (gen_random_uuid(), NEW.id, NOW());
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;</pre>
+        </div>
+        <div class="box">
+          <h3>3. Common T-SQL Functions</h3>
+          <pre>TOP 10           → LIMIT 10
+ISNULL(a, b)     → COALESCE(a, b)
+GETDATE()        → NOW()
+NEWID()          → gen_random_uuid()
+@p1, @p2         → $1, $2
+OUTPUT INSERTED  → RETURNING ...
+MERGE            → INSERT ... ON CONFLICT DO UPDATE</pre>
+        </div>
+        <div class="box">
+          <h3>4. Data Type Mapping</h3>
+          <pre>UNIQUEIDENTIFIER → UUID
+BIT              → BOOLEAN
+NVARCHAR(n/MAX)  → VARCHAR(n) / TEXT
+DATETIME2        → TIMESTAMPTZ
+DECIMAL(18, 6)   → NUMERIC(18, 6)
+IDENTITY(1,1)    → GENERATED ALWAYS AS IDENTITY</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: 5-PHASE ROADMAP -->
+    <section class="slide" data-slide="6">
+      <div class="slide-kicker">06 // EXECUTION ROADMAP</div>
+      <h2>5-Phase Implementation Plan</h2>
+      <div class="diagram-wrap" onclick="openZoom(this)">
+        <span class="diagram-hint">CLICK TO ZOOM</span>
+        <pre class="mermaid">
+gantt
+  title Carbonform MSSQL to PostgreSQL Migration Roadmap
+  dateFormat  YYYY-MM-DD
+  section Phase 1: Infra & Audit
+  Setup PostgreSQL on VM 10.4.32.18       :p1a, 2026-12-16, 2d
+  Audit 13 unreferenced SPs & SQL Agent   :p1b, 2026-12-16, 2d
+  section Phase 2: Schema & Routines
+  Convert 74 Goose Schema Migrations      :p2a, after p1a, 4d
+  Convert 44 SP/Trigger/Function/Views    :p2b, after p1b, 7d
+  section Phase 3: Backend Refactor
+  Go BE pgx/v5 + 21 Modules Refactor      :p3a, after p2a, 6d
+  .NET BE Npgsql + 7 Repos Refactor       :p3b, after p2a, 3d
+  section Phase 4: Data & Parity
+  pgloader / ETL Dry-run & Checksum       :p4a, after p2b, 3d
+  SP Input/Output Parity Verification     :p4b, after p3a, 3d
+  section Phase 5: Cutover
+  Full E2E Regression & Perf Tuning       :p5a, after p4b, 3d
+  Production Cutover & Rollback Standby   :p5b, after p5a, 1d
+        </pre>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: CHECKLIST -->
+    <section class="slide" data-slide="7">
+      <div class="slide-kicker">07 // NEXT ACTIONS &amp; CUTOVER CHECKLIST</div>
+      <h2>Immediate Next Steps</h2>
+      <div class="two-col">
+        <div class="box">
+          <h3>🚀 Action Items ทันที</h3>
+          <ul>
+            <li>เข้าถึง VM <code>10.4.32.18</code> เพื่อติดตั้ง/รัน Docker PostgreSQL 16+ (Port 5432)</li>
+            <li>ตรวจสอบ SQL Server Agent Jobs บน Prod/Staging ว่าเรียกใช้ <code>usp_auto_expired_unsubscriptions</code> และ <code>usp_auto_update_bill_transaction</code> หรือไม่</li>
+            <li>เริ่มสร้าง Baseline Goose Migration สำหรับ PostgreSQL</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>🛡️ Cutover &amp; Rollback Gate</h3>
+          <ul>
+            <li>Row Count + Decimal Precision + Thai UTF-8 Checksum ตรง 100%</li>
+            <li>Reset Sequences ทุกตารางให้ตรง MAX(id)</li>
+            <li>E2E Test ผ่านครบ: Keycloak Auth, Scope 1-3, Dashboard, Import, TGO/ISO Export</li>
+            <li>คง MSSQL Read-Only Snapshot ไว้ 7 วันหลัง Cutover เพื่อ Rollback ฉุกเฉิน</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Zoom Modal -->
+  <div class="modal" id="zoom-modal" onclick="closeZoom(event)">
+    <div class="modal-inner" onclick="event.stopPropagation()">
+      <button class="modal-close" onclick="closeZoom()">ESC / CLOSE ✕</button>
+      <div id="zoom-target" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;"></div>
+    </div>
+  </div>
+
+  <script>
+    const ROUTINES = [
+      { name: "usp_auto_expired_unsubscriptions", type: "SP", comp: "High", refs: "0 / 0", feat: "CURSOR, GETDATE, NEWID" },
+      { name: "usp_auto_update_bill_transaction", type: "SP", comp: "High", refs: "0 / 0", feat: "CURSOR, TOP, GETDATE, NEWID, CONVERT" },
+      { name: "usp_ins_activity_sub_task_to_transaction", type: "SP", comp: "High", refs: "0 / 0", feat: "CURSOR, TRY_CATCH, TRAN, THROW, INSERTED" },
+      { name: "usp_ins_duplicate_site", type: "SP", comp: "High", refs: "1 Go", feat: "CURSOR, TRY_CATCH, TRAN, THROW, NEWID" },
+      { name: "usp_ups_company_site_by_package_limit", type: "SP", comp: "High", refs: "1 Go", feat: "CURSOR, GETDATE" },
+      { name: "usp_ins_transaction_by_activity_sync", type: "SP", comp: "High", refs: "0 / 0", feat: "TRY_CATCH, TRAN, THROW, TOP, ISNULL, INSERTED" },
+      { name: "usp_upd_notification_emission_factor_detail", type: "SP", comp: "High", refs: "0 / 0", feat: "MERGE, GETDATE, NEWID" },
+      { name: "usp_del_unsubscription", type: "SP", comp: "High", refs: "2 Go", feat: "TRY_CATCH, TRAN, THROW, GETDATE, DATE_FN" },
+      { name: "usp_get_emission_by_company_sbt", type: "SP", comp: "Medium", refs: "1 Go", feat: "ISNULL" },
+      { name: "usp_get_emission_summary_company_by_criteria", type: "SP", comp: "Medium", refs: "1 Go", feat: "GETDATE, DATE_FN" },
+      { name: "usp_get_emission_summary_site_by_criteria", type: "SP", comp: "Medium", refs: "1 Go", feat: "GETDATE, DATE_FN" },
+      { name: "usp_get_emission_summary_zone_by_criteria", type: "SP", comp: "Medium", refs: "1 Go", feat: "GETDATE, DATE_FN" },
+      { name: "usp_get_significant_by_target", type: "SP", comp: "Medium", refs: "0 / 0", feat: "319 lines, ISNULL, DATE_FN" },
+      { name: "usp_ins_activity_transaction", type: "SP", comp: "Medium", refs: "0 / 0", feat: "THROW, NEWID, CONVERT" },
+      { name: "usp_upd_activity_transaction", type: "SP", comp: "Medium", refs: "0 / 0", feat: "THROW, GETDATE, CONVERT" },
+      { name: "usp_ins_ticket_status", type: "SP", comp: "Medium", refs: "1 Go", feat: "GETDATE, DATE_FN" },
+      { name: "usp_ups_ticket", type: "SP", comp: "Medium", refs: "1 Go", feat: "THROW, GETDATE" },
+      { name: "usp_chk_admin_authentication", type: "SP", comp: "Low", refs: "0 / 0", feat: "GETDATE" },
+      { name: "usp_get_connecting_active_bill", type: "SP", comp: "Low", refs: "0 / 0", feat: "Simple SELECT" },
+      { name: "usp_get_kwh_by_ca_meter", type: "SP", comp: "Low", refs: "1 Go", feat: "Simple SELECT" },
+      { name: "usp_get_pea_kwh_by_period", type: "SP", comp: "Low", refs: "0 / 0", feat: "Simple SELECT" },
+      { name: "usp_ins_activity_frequency", type: "SP", comp: "Low", refs: "1 Go", feat: "Simple INSERT" },
+      { name: "usp_sum_company_base", type: "SP", comp: "Low", refs: "0 / 0", feat: "Simple Aggregation" },
+      { name: "usp_upd_bill_connection", type: "SP", comp: "Low", refs: "0 / 0", feat: "GETDATE" },
+      { name: "trg_activity_frequency_log", type: "TRG", comp: "Trigger", refs: "DB", feat: "APPLY, TOP, GETDATE, NEWID, INS/DEL" },
+      { name: "trg_activity_log_insert", type: "TRG", comp: "Trigger", refs: "DB", feat: "APPLY, TOP, GETDATE, NEWID, INS/DEL" },
+      { name: "trg_activity_log_update", type: "TRG", comp: "Trigger", refs: "DB", feat: "APPLY, TOP, ISNULL, GETDATE, NEWID, INS/DEL" },
+      { name: "trg_activity_sub_task_delete", type: "TRG", comp: "Trigger", refs: "DB", feat: "GETDATE, NEWID, INS/DEL" },
+      { name: "trg_activity_sub_task_insert", type: "TRG", comp: "Trigger", refs: "DB", feat: "GETDATE, NEWID, INS/DEL" },
+      { name: "trg_activity_sub_task_update", type: "TRG", comp: "Trigger", refs: "DB", feat: "ISNULL, GETDATE, NEWID, INS/DEL" },
+      { name: "trg_activity_task_delete", type: "TRG", comp: "Trigger", refs: "DB", feat: "GETDATE, NEWID, INS/DEL" },
+      { name: "trg_activity_task_insert", type: "TRG", comp: "Trigger", refs: "DB", feat: "GETDATE, NEWID, INS/DEL" },
+      { name: "trg_activity_task_update", type: "TRG", comp: "Trigger", refs: "DB", feat: "GETDATE, NEWID, INS/DEL" },
+      { name: "v_business_category", type: "ITVF", comp: "Low", refs: "0 / 0", feat: "ISNULL" },
+      { name: "v_business_sector", type: "ITVF", comp: "Low", refs: "0 / 0", feat: "ISNULL" },
+      { name: "v_emission_type", type: "ITVF", comp: "Low", refs: "0 / 0", feat: "ISNULL" },
+      { name: "v_get_exist_ticket_by_key", type: "ITVF", comp: "Low", refs: "1 Go", feat: "Inline TVF" },
+      { name: "v_units", type: "ITVF", comp: "Low", refs: "1 Go / 1 .NET", feat: "ISNULL" },
+      { name: "fn_cal_result_emission", type: "FN", comp: "Low", refs: "3 Go", feat: "Scalar Calculation" },
+      { name: "v_company_emission_factor_apply_history", type: "VIEW", comp: "Low", refs: "1 Go", feat: "Standard VIEW" },
+      { name: "v_view_activity_sub_task_status", type: "VIEW", comp: "Low", refs: "1 Go / 1 .NET", feat: "Standard VIEW" },
+      { name: "v_view_activity_task_status", type: "VIEW", comp: "Low", refs: "1 Go / 2 .NET", feat: "Standard VIEW" },
+      { name: "v_view_invite_activity", type: "VIEW", comp: "Low", refs: "1 Go", feat: "Standard VIEW" },
+      { name: "vw_carbon_top_rank", type: "VIEW", comp: "Low", refs: "0 / 0", feat: "TOP" }
+    ];
+
+    function renderTable(filter = 'ALL') {
+      const tbody = document.getElementById('routines-tbody');
+      const rows = filter === 'ALL' ? ROUTINES : ROUTINES.filter(r => r.type === filter);
+      tbody.innerHTML = rows.map(r => {
+        const bClass = r.comp === 'High' ? 'badge-high' : r.comp === 'Medium' ? 'badge-med' : r.comp === 'Trigger' ? 'badge-trg' : 'badge-low';
+        return `
+          <tr>
+            <td><code>${r.name}</code></td>
+            <td>${r.type}</td>
+            <td><span class="badge ${bClass}">${r.comp}</span></td>
+            <td>${r.refs}</td>
+            <td>${r.feat}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('routine-filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('.filter-btn');
+      if (!btn) return;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderTable(btn.dataset.filter);
+    });
+
+    renderTable('ALL');
+
+    // Slide Mode
+    let currentSlide = 1;
+    const slides = document.querySelectorAll('.slide');
+    const totalSlides = slides.length;
+
+    function updateSlide() {
+      slides.forEach(s => s.classList.remove('active-slide'));
+      slides[currentSlide - 1].classList.add('active-slide');
+      document.getElementById('slide-counter').textContent = `${currentSlide} / ${totalSlides}`;
+    }
+
+    document.getElementById('btn-scroll').addEventListener('click', () => {
+      document.body.classList.remove('slide-mode');
+      document.getElementById('btn-scroll').classList.add('active');
+      document.getElementById('btn-slide').classList.remove('active');
+    });
+
+    document.getElementById('btn-slide').addEventListener('click', () => {
+      document.body.classList.add('slide-mode');
+      document.getElementById('btn-slide').classList.add('active');
+      document.getElementById('btn-scroll').classList.remove('active');
+      updateSlide();
+    });
+
+    document.getElementById('prev-slide').addEventListener('click', () => {
+      if (currentSlide > 1) { currentSlide--; updateSlide(); }
+    });
+
+    document.getElementById('next-slide').addEventListener('click', () => {
+      if (currentSlide < totalSlides) { currentSlide++; updateSlide(); }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeZoom();
+      if (!document.body.classList.contains('slide-mode')) return;
+      if (e.key === 'ArrowRight' && currentSlide < totalSlides) { currentSlide++; updateSlide(); }
+      if (e.key === 'ArrowLeft' && currentSlide > 1) { currentSlide--; updateSlide(); }
+    });
+
+    // Mermaid init & Zoom
+    mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+    mermaid.run();
+
+    function openZoom(wrap) {
+      const svg = wrap.querySelector('svg');
+      if (!svg) return;
+      const clone = svg.cloneNode(true);
+      clone.style.width = '100%';
+      clone.style.height = '100%';
+      clone.style.maxWidth = '100%';
+      clone.style.maxHeight = '100%';
+      const serialized = new XMLSerializer().serializeToString(clone);
+      document.getElementById('zoom-target').innerHTML = serialized;
+      document.getElementById('zoom-modal').classList.add('open');
+    }
+
+    function closeZoom() {
+      document.getElementById('zoom-modal').classList.remove('open');
+    }
+  </script>
+</body>
+</html>
