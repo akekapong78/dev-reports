@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoreMindCode // E2E Verification & Latency Report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #07080d;
+      --surface: rgba(15, 18, 28, 0.82);
+      --surface-2: rgba(24, 28, 44, 0.9);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f4f4f5;
+      --muted: #9ca3af;
+      --cyan: #38bdf8;
+      --emerald: #10b981;
+      --violet: #a78bfa;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', 'Noto Sans Thai', sans-serif;
+      line-height: 1.6;
+      padding: 32px 20px 64px;
+    }
+    .bg-grid {
+      position: fixed; inset: 0; z-index: -2;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 26px 26px;
+    }
+    .bg-glow {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 25%, rgba(16, 185, 129, 0.12), transparent 40%);
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    .back-link {
+      display: inline-flex; align-items: center; gap: 8px;
+      color: var(--cyan); text-decoration: none; font-size: 0.9rem; margin-bottom: 20px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .hero {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 28px 32px; margin-bottom: 24px;
+      backdrop-filter: blur(12px);
+    }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .badge {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; font-weight: 600;
+      padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--cyan);
+    }
+    .badge.ok { color: var(--emerald); border-color: rgba(16, 185, 129, 0.35); }
+    .badge.warn { color: var(--amber); border-color: rgba(251, 191, 36, 0.35); }
+    h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .subtitle { color: var(--muted); font-size: 1rem; }
+    .meta-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px; margin-top: 22px;
+    }
+    .kpi {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px 18px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-family: 'JetBrains Mono', monospace; font-size: 1.55rem; font-weight: 700; margin-top: 4px; color: var(--emerald); }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+    .section {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 24px 28px; margin-bottom: 24px;
+    }
+    h2 { font-size: 1.25rem; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { padding: 12px 10px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
+    .pill {
+      display: inline-block; padding: 2px 9px; border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; font-weight: 600;
+    }
+    .pill.pass { background: rgba(16, 185, 129, 0.16); color: var(--emerald); border: 1px solid rgba(16, 185, 129, 0.35); }
+    .pill.fixed { background: rgba(56, 189, 248, 0.16); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.35); }
+
+    .bar-wrap { width: 160px; background: rgba(255,255,255,0.06); border-radius: 999px; height: 8px; overflow: hidden; margin-top: 6px; }
+    .bar { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--cyan), var(--emerald)); }
+
+    pre {
+      background: #04050a; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; overflow-x: auto; font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem; color: #d1d5db; line-height: 1.5; margin-top: 10px;
+    }
+    .bug-card {
+      background: var(--surface-2); border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 12px; padding: 14px 18px; margin-bottom: 12px;
+    }
+    .bug-card h3 { font-size: 0.98rem; color: var(--cyan); margin-bottom: 4px; }
+    .bug-card p { font-size: 0.88rem; color: #d1d5db; }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+  <div class="container">
+    <a class="back-link" href="../../index.html">← Back to DEV // REPORTS</a>
+
+    <header class="hero">
+      <div class="badge-row">
+        <span class="badge">COREMINDCODE // PEA AI AGENT</span>
+        <span class="badge ok">ALL E2E PASSED (10/10)</span>
+        <span class="badge">v0.2.1 → v0.2.2</span>
+        <span class="badge">KEY: sk-7457...94d4</span>
+      </div>
+      <h1>CoreMindCode E2E Verification &amp; Latency Report</h1>
+      <p class="subtitle">
+        การทดสอบ End-to-End ครบทุกฟีเจอร์จริงบน Windows 11 (Windows PowerShell 5.1 + Microsoft Edge + Node v24.15.0)
+        ด้วย PEA CoreMind Personal API Key จากนอกสำนักงาน พร้อมจับเวลา Latency ทุกขั้นตอน
+      </p>
+
+      <div class="meta-grid">
+        <div class="kpi">
+          <div class="kpi-label">E2E Pass Rate</div>
+          <div class="kpi-value">10 / 10</div>
+          <div class="kpi-sub">100% Real Binary Execution</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">CoreMind API /models</div>
+          <div class="kpi-value">1,786 ms</div>
+          <div class="kpi-sub">70 Models Discovered</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">AI Code Gen (hello.py)</div>
+          <div class="kpi-value">15,262 ms</div>
+          <div class="kpi-sub">gemini-3.8-flash + Write Tool</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Playwright MCP Tool</div>
+          <div class="kpi-value">11,678 ms</div>
+          <div class="kpi-sub">msedge + @playwright/mcp 0.0.88</div>
+        </div>
+      </div>
+    </header>
+
+    <section class="section">
+      <h2>1. ผลการทดสอบทุกฟีเจอร์และ Latency Breakdown</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Feature / Command</th>
+            <th>Status</th>
+            <th>Latency</th>
+            <th>Observed Output / Verification</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="mono">01</td>
+            <td><strong>Installer (<code>irm ... | iex</code>)</strong><br><span class="mono">install.ps1</span></td>
+            <td><span class="pill pass">PASS</span></td>
+            <td class="mono">~3.8s (PS5.1)<div class="bar-wrap"><div class="bar" style="width: 25%"></div></div></td>
+            <td>โหลด <span class="mono">coremindcode-windows-x64.exe</span> ลง <span class="mono">%LOCALAPPDATA%\coremindcode\bin</span> + เพิ่ม User PATH อัตโนมัติ (No Admin)</td>
+          </tr>
+          <tr>
+            <td class="mono">02</td>
+            <td><strong>CLI Version</strong><br><span class="mono">coremindcode --version</span></td>
+            <td><span class="pill pass">PASS</span></td>
+            <td class="mono">974 ms<div class="bar-wrap"><div class="bar" style="width: 7%"></div></div></td>
+            <td class="mono">coremindcode v0.2.1 / v0.2.2</td>
+          </tr>
+          <tr>
+            <td class="mono">03</td>
+            <td><strong>CoreMind API Discovery</strong><br><span class="mono">GET /api/v1/models</span></td>
+            <td><span class="pill pass">PASS</span></td>
+            <td class="mono">1,786 ms<div class="bar-wrap"><div class="bar" style="width: 12%"></div></div></td>
+            <td>HTTP 200 — พบ <strong>70 models</strong> (เช่น <span class="mono">auto_coder_router</span>, <span class="mono">gemini-3.8-flash</span>, <span class="mono">gpt-6.1-terra</span>, <span class="mono">claude-haiku-5.5</span>)</td>
+          </tr>
+          <tr>
+            <td class="mono">04</td>
+            <td><strong>Environment Doctor</strong><br><span class="mono">coremindcode doctor</span></td>
+            <td><span class="pill pass">PASS</span></td>
+            <td class="mono">4,490 ms<div class="bar-wrap"><div class="bar" style="width: 30%"></div></div></td>
+            <td>ตรวจผ่านครบ: <span class="mono">git 2.56.1</span>, <span class="mono">node v24.15.0</span>, <span class="mono">npx 11.14.1</span>, <span class="mono">python 3.13.14</span>, <span class="mono">gh 2.92.0</span>, <span class="mono">msedge.exe</span>, API Key, <span class="mono">coremind.pea.co.th (200)</span>, <span class="mono">github.com (200)</span></td>
+          </tr>
+          <tr>
+            <td class="mono">05</td>
+            <td><strong>Auto Update Checker</strong><br><span class="mono">coremindcode update --check</span></td>
+            <td><span class="pill pass">PASS</span></td>
+            <td class="mono">1,427 ms<div class="bar-wrap"><div class="bar" style="width: 10%"></div></div></td>
+            <td>เช็ค GitHub Releases <span class="mono">akekapong78/coremindcode</span> ผ่าน + รองรับ 24h cache</td>
+          </tr>
+          <tr>
+            <td class="mono">06</td>
+            <td><strong>Background Server &amp; MCP List</strong><br><span class="mono">coremindcode mcp list</span></td>
+            <td><span class="pill fixed">FIXED &amp; PASS</span></td>
+            <td class="mono">2,378 ms<div class="bar-wrap"><div class="bar" style="width: 16%"></div></div></td>
+            <td>กู้ <span class="mono">serve --service</span> กลับมาใน v0.2.2 → background service สตาร์ทและตอบกลับปกติ</td>
+          </tr>
+          <tr>
+            <td class="mono">07</td>
+            <td><strong>Telegram Remote Status</strong><br><span class="mono">coremindcode telegram status</span></td>
+            <td><span class="pill pass">PASS</span></td>
+            <td class="mono">1,016 ms<div class="bar-wrap"><div class="bar" style="width: 7%"></div></div></td>
+            <td>แสดงสถานะและ path ของ <span class="mono">telegram.json</span> ถูกต้อง</td>
+          </tr>
+          <tr>
+            <td class="mono">08</td>
+            <td><strong>Built-in Playwright MCP</strong><br><span class="mono">npx -y @playwright/mcp@latest</span></td>
+            <td><span class="pill pass">PASS</span></td>
+            <td class="mono">4,231 ms<div class="bar-wrap"><div class="bar" style="width: 28%"></div></div></td>
+            <td>Version <span class="mono">0.0.88</span> พร้อมใช้งานบน Microsoft Edge</td>
+          </tr>
+          <tr>
+            <td class="mono">09</td>
+            <td><strong>AI Coding Agent (One-shot)</strong><br><span class="mono">coremindcode run --standalone</span></td>
+            <td><span class="pill pass">PASS</span></td>
+            <td class="mono">15,262 ms<div class="bar-wrap"><div class="bar" style="width: 100%"></div></div></td>
+            <td>สั่งสร้าง <span class="mono">hello.py</span> ผ่าน CoreMind (<span class="mono">gemini-3.8-flash</span>) และรัน <span class="mono">python hello.py</span> ได้ผล <span class="mono">CoreMindCode E2E OK</span></td>
+          </tr>
+          <tr>
+            <td class="mono">10</td>
+            <td><strong>AI + Playwright MCP Tools</strong><br><span class="mono">search({ namespace: "playwright" })</span></td>
+            <td><span class="pill pass">PASS</span></td>
+            <td class="mono">11,678 ms<div class="bar-wrap"><div class="bar" style="width: 77%"></div></div></td>
+            <td>AI มองเห็นและเรียกใช้ Playwright tools ได้จริง (<span class="mono">browser_click</span>, <span class="mono">browser_fill_form</span>, <span class="mono">browser_evaluate</span>, <span class="mono">browser_find</span>, <span class="mono">browser_close</span>)</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>2. Bug ที่พบและแก้ไขระหว่างการทำ E2E จริง</h2>
+      <div class="bug-card">
+        <h3>Fix #1: <code>install.ps1</code> พังเมื่อรันผ่าน <code>irm ... | iex</code> (v0.2.1)</h3>
+        <p><strong>สาเหตุ:</strong> <code>$PSScriptRoot</code> เป็นค่าว่างเมื่อรันผ่าน <code>Invoke-Expression</code> ทำให้ <code>Join-Path $PSScriptRoot ...</code> throw error และ Windows PowerShell 5.1 ใช้ TLS 1.0/1.1 เป็นค่าเริ่มต้นจึงเชื่อม GitHub ไม่ได้<br>
+        <strong>แก้ไข:</strong> ตรวจสอบ <code>if ($PSScriptRoot)</code> ก่อนเรียก <code>Join-Path</code> และเปิด <code>[Net.SecurityProtocolType]::Tls12</code></p>
+      </div>
+      <div class="bug-card">
+        <h3>Fix #2: GitHub Actions <code>release.yml</code> อัปโหลดชื่อไฟล์ไม่ตรง (v0.2.1)</h3>
+        <p><strong>สาเหตุ:</strong> <code>upload-artifact@v4</code> เก็บไฟล์ชื่อ <code>coremindcode.exe</code> / <code>coremindcode</code> ทำให้ลิงก์ <code>coremindcode-windows-x64.exe</code> คืน 404<br>
+        <strong>แก้ไข:</strong> เพิ่มขั้น <code>Stage release asset</code> เพื่อเปลี่ยนชื่อไฟล์เป็น <code>coremindcode-windows-x64.exe</code>, <code>coremindcode-darwin-arm64</code>, <code>coremindcode-linux-x64</code> ก่อนอัปโหลด</p>
+      </div>
+      <div class="bug-card">
+        <h3>Fix #3: <code>serve --service</code> หายจาก <code>commands.ts</code> (v0.2.2)</h3>
+        <p><strong>สาเหตุ:</strong> คำสั่ง <code>serve</code> ถูกถอดออกจาก CLI registry แต่ <code>run</code> และ <code>mcp list</code> ต้องเรียก <code>coremindcode serve --service</code> ทำงานเบื้องหลัง<br>
+        <strong>แก้ไข:</strong> กู้คืน <code>Spec.make("serve", ...)</code> (ซ่อน internal flags <code>--service</code>, <code>--stdio</code>) ใน <code>commands.ts</code> และ <code>index.ts</code></p>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>3. ตัวอย่าง Output จริงจาก Terminal</h2>
+      <pre>$ coremindcode doctor
+*  git: git version 2.56.1.windows.2
+*  node: v24.15.0
+*  npx: 11.14.1
+*  python: Python 3.13.14
+*  gh: gh version 2.92.0 (2026-04-28)
+*  msedge: C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
+*  coremind-api-key: configured
+*  coremind.pea.co.th: reachable (HTTP 200)
+*  github.com (updates): reachable (HTTP 200)
+—  สภาพแวดล้อมพร้อมใช้งานครบถ้วนครับ!
+
+$ coremindcode run --standalone "Create hello.py..."
+&gt; build · coremind_pipe_bundled_general.google.gemini-3.8-flash
+← Write hello.py
+Created file successfully: hello.py
+Exit=0 Latency=15262 ms
+CoreMindCode E2E OK</pre>
+    </section>
+  </div>
+</body>
+</html>

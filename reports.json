@@ -4,6 +4,13 @@
   "subtitle": "Engineering Architecture, Migration Plans & Technical Postmortems",
   "projects": [
     {
+      "id": "coremindcode",
+      "name": "CoreMindCode",
+      "badge": "PEA // AI AGENT",
+      "color": "#38bdf8",
+      "description": "Lightweight AI Coding Agent CLI for PEA Developers & Trainees (OpenCode + PEA CoreMind)"
+    },
+    {
       "id": "carbonform",
       "name": "Carbonform",
       "badge": "PEA // CORE",
@@ -12,6 +19,23 @@
     }
   ],
   "reports": [
+    {
+      "id": "coremindcode-e2e-verification",
+      "project": "coremindcode",
+      "feature": "E2E Verification",
+      "title": "CoreMindCode v0.2.2 E2E Verification & Latency Report",
+      "subtitle": "10/10 real binary E2E tests (Installer, Doctor, Update, CoreMind 70 models, AI Code Gen 15.2s, Playwright MCP 11.6s) + 3 critical fixes.",
+      "date": "2026-12-21",
+      "status": "Passed (10/10)",
+      "tags": ["CoreMindCode", "E2E", "Latency", "Playwright MCP", "PEA CoreMind"],
+      "path": "reports/coremindcode/2026-12-21-e2e-verification.html",
+      "metrics": {
+        "e2e_passed": 10,
+        "coremind_models": 70,
+        "api_latency_ms": 1786,
+        "codegen_latency_ms": 15262
+      }
+    },
     {
       "id": "carbonform-mssql-to-postgresql",
       "project": "carbonform",
