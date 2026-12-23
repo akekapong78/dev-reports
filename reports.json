@@ -20,6 +20,17 @@
   ],
   "reports": [
     {
+      "id": "coremindcode-install-guide",
+      "project": "coremindcode",
+      "feature": "Training & Onboarding",
+      "title": "CoreMindCode v0.2.7 Installation & E2E Quick-Start Guide",
+      "subtitle": "5-step user-space installation, PEA CoreMind API key setup, doctor auto-fix, live run E2E terminal captures, bridge & clean uninstall.",
+      "date": "2026-12-23",
+      "status": "Published",
+      "tags": ["CoreMindCode", "Install Guide", "Training", "E2E", "No Admin"],
+      "path": "reports/coremindcode/2026-12-23-install-guide.html"
+    },
+    {
       "id": "coremindcode-e2e-verification",
       "project": "coremindcode",
       "feature": "E2E Verification",
