@@ -487,7 +487,7 @@
       <p class="lead">แผนปฏิบัติการรายวัน (Day-by-Day Roadmap) สำหรับการย้ายฐานข้อมูล Carbonform จาก MSSQL ไปยัง PostgreSQL เพื่อรองรับการขึ้น AWS รอบสัญญาใหม่ (เริ่ม ม.ค. 2570 / Jan 2027) โดยเน้นกลยุทธ์ <strong>"Dev Sandbox Rehearsal First"</strong> — ซ้อมรันจริงบน Dev Server ก่อนเพื่อปิดความเสี่ยง</p>
 
       <div class="callout">
-        <strong>📌 Executive Alignment (Dong ↔ AkeEE):</strong> สัญญา AWS ผ่านแล้ว เริ่ม ม.ค. 2570 — เนื่องจากทีมยังไม่เคยย้าย MSSQL → PostgreSQL บน Carbonform มาก่อน แผนนี้จึงจัดสรรเวลาแบบ <strong>25 วันทำการ (5 สัปดาห์)</strong> โดยเริ่มจากตั้ง Dev/Sandbox Server ซ้อมแปลงและรันเทียบ Parity ให้ชัวร์ 100% ก่อนขยับขึ้น Staging/Production
+        <strong>📌 Executive Alignment (Dong ↔ AkeEE):</strong> สัญญา AWS ผ่านแล้ว เริ่ม ม.ค. 2570 — เนื่องจากทีมยังไม่เคยย้าย MSSQL → PostgreSQL บน Carbonform มาก่อน แผนนี้จึงจัดสรรเวลาแบบ <strong>25 วันทำการ (5 สัปดาห์)</strong> ครอบคลุมฐานข้อมูลทั้ง <strong>3 Environments (DEV / UAT / PROD)</strong> โดยเริ่มจากตั้ง DEV PG ซ้อมแปลงและรันเทียบ Parity ให้ชัวร์ 100% ก่อน promote ขึ้น UAT PG และ PROD PG ตามลำดับ
       </div>
 
       <div class="kpi-grid">
@@ -551,10 +551,10 @@
             </tr>
             <tr>
               <td><span class="badge badge-p5">PHASE 5</span></td>
-              <td><strong>E2E Rehearsal &amp; Cutover</strong></td>
+              <td><strong>UAT Sign-off, Drill &amp; PROD Cutover</strong></td>
               <td><strong>3 วัน</strong></td>
               <td>Day 23 – 25</td>
-              <td>E2E ผ่านครบ + ซ้อม Cutover จับเวลาจริง + Production Cutover &amp; 7-Day Rollback Gate</td>
+              <td>UAT PG E2E ผ่านครบ + ซ้อม Cutover จับเวลาจริง + PROD PG Cutover &amp; 7-Day Rollback Gate</td>
             </tr>
           </tbody>
         </table>
@@ -595,10 +595,10 @@ gantt
   D20: Row Count, Decimal & Thai UTF-8 Audit   :p4b, after p4a, 1d
   D21-22: SP I/O Parity + Dev Full Stack Smoke :p4c, after p4b, 2d
 
-  section Phase 5: Rehearsal & Cutover (3d)
-  D23: Full E2E Regression & Index Tuning      :p5a, after p4c, 1d
-  D24: Dress Rehearsal (Timed Cutover Drill)   :p5b, after p5a, 1d
-  D25: Production Cutover & Hypercare          :milestone, p5c, after p5b, 1d
+  section Phase 5: UAT & PROD Cutover (3d)
+  D23: UAT PG Migration & Full E2E Regression  :p5a, after p4c, 1d
+  D24: Dress Rehearsal (UAT Drill + PROD Prep) :p5b, after p5a, 1d
+  D25: PROD PG Cutover & Hypercare             :milestone, p5c, after p5b, 1d
         </pre>
       </div>
     </section>
@@ -642,25 +642,25 @@ gantt
 
       <div class="three-col">
         <div class="box">
-          <h3>🖥️ 1. Dev Sandbox Server</h3>
+          <h3>🖥️ 1. 3-Tier PG DBs (DEV / UAT / PROD)</h3>
           <ul>
-            <li>ขอสิทธิ์ SSH / Docker บน Dev Server (เช่น <code>10.4.32.18</code> หรือ AWS Dev Instance) สำหรับรัน <strong>PostgreSQL 16+</strong> (Port 5432)</li>
-            <li>แยก DB Instance ออกจากของเดิมเพื่อไม่ให้กระทบงาน Dev ปัจจุบัน</li>
-            <li>เปิดสิทธิ์รัน <code>pgloader</code> และ <code>psql</code> CLI</li>
+            <li><strong>DEV PG:</strong> รัน <strong>PostgreSQL 16+</strong> (Port 5432) บน Dev/Sandbox แยกจาก MSSQL เดิม ใช้ซ้อม Goose + Parity Check</li>
+            <li><strong>UAT PG:</strong> เตรียม DB Instance สำหรับ UAT เพื่อย้ายข้อมูลจริงจาก <code>bufferbox_uat</code>, เทส E2E และให้ทีม/PO ตรวจรับ</li>
+            <li><strong>PROD PG:</strong> เตรียม Managed PostgreSQL (AWS RDS / Instance) สำหรับ Cutover จริง + เปิดสิทธิ์ <code>pgloader</code> &amp; <code>psql</code></li>
           </ul>
         </div>
         <div class="box">
-          <h3>🗄️ 2. MSSQL Source &amp; Jobs</h3>
+          <h3>🗄️ 2. MSSQL Source (Dev / UAT / Prod)</h3>
           <ul>
-            <li>ขอ Read-only credential ของ <code>bufferbox_dev</code> (และ schema dump จาก Staging/Prod)</li>
-            <li>ตรวจสอบรายการ <strong>SQL Server Agent Jobs</strong> ว่ามี Job ไหนเรียก SP กลุ่ม 13 ตัวที่ไม่มี ref ในโค้ดบ้าง (เช่น <code>usp_auto_expired_unsubscriptions</code>)</li>
+            <li>ขอ Read-only credential ของ MSSQL ทั้ง 3 Env (<code>bufferbox_dev</code>, <code>bufferbox_uat</code>, <code>bufferbox_prod</code>)</li>
+            <li>เทียบ <code>goose_db_version</code> ของทั้ง 3 Env ให้เท่ากันก่อน Cutover และตรวจ <strong>SQL Agent Jobs</strong> ที่เรียก 13 SPs</li>
           </ul>
         </div>
         <div class="box">
-          <h3>🔀 3. Git Branch &amp; CI Strategy</h3>
+          <h3>🔀 3. Git &amp; Env Promotion Strategy</h3>
           <ul>
-            <li>สร้าง Feature Branch แยกเฉพาะงาน PG Migration ในทั้ง 3 repos (เช่น <code>feat/postgres-migration</code>)</li>
-            <li>ช่วงซ้อม <strong>ยังไม่ merge เข้า <code>sit-dev</code></strong> จนกว่า Phase 4 (Parity Check) จะผ่าน 100%</li>
+            <li>ซ้อมบน feature branch (<code>feat/postgres-migration</code>) จน Phase 4 (Parity Check บน DEV PG) ผ่าน 100%</li>
+            <li>Promote ตามลำดับ: <code>sit-dev</code> (DEV PG) → <code>tag uat</code> (UAT PG) → <code>tag production</code> (PROD PG)</li>
           </ul>
         </div>
       </div>
@@ -705,7 +705,7 @@ gantt
   <script>
     const DAYS_PLAN = [
       // Phase 1 (3 days)
-      { day: "Day 1", phase: "P1", owner: "AkeEE + Infra", tasks: "ติดตั้ง/รัน PostgreSQL 16+ บน Dev Sandbox Server, ตั้งค่า encoding UTF-8, extensions (uuid-ossp, pgcrypto) และทำ snapshot/backup ฝั่ง MSSQL bufferbox_dev", deliv: "Dev PostgreSQL พร้อมเชื่อมต่อ (Port 5432)" },
+      { day: "Day 1", phase: "P1", owner: "AkeEE + Infra", tasks: "ติดตั้ง/เตรียม PostgreSQL 16+ แยกครบ 3 Environments (DEV PG, UAT PG พร้อมใช้ และจองสเปก PROD PG), ตั้งค่า UTF-8 + extensions (uuid-ossp, pgcrypto) และเทียบ goose_db_version ของ MSSQL dev/uat/prod", deliv: "DEV & UAT PostgreSQL พร้อมเชื่อม + Env Matrix ครบ" },
       { day: "Day 2", phase: "P1", owner: "AkeEE + Dong", tasks: "Audit 13 SPs ที่ไม่มี reference ใน Go/.NET และตรวจสอบ SQL Server Agent Jobs บน Prod/Staging (เช่น usp_auto_expired_unsubscriptions, usp_auto_update_bill_transaction)", deliv: "ตารางสรุป Keep vs Deprecate สำหรับ 44 routines" },
       { day: "Day 3", phase: "P1", owner: "AkeEE", tasks: "ติดตั้ง Migration Tooling (pgloader, Goose CLI สำหรับ PG) และสร้าง Dependency Graph (Views → FNs → SPs → Triggers)", deliv: "Tooling พร้อม + ลำดับการแปลงที่ถูกต้อง" },
 
@@ -735,9 +735,9 @@ gantt
       { day: "Day 22", phase: "P4", owner: "AkeEE + Dong", tasks: "Full-Stack Dev Smoke Test: ต่อ Next.js FE + Go BE + .NET BE เข้า Dev PostgreSQL ทดสอบ API หลักและแก้บั๊กหน้างาน", deliv: "Dev Full-Stack รันบน PG ได้ราบรื่น" },
 
       // Phase 5 (3 days)
-      { day: "Day 23", phase: "P5", owner: "AkeEE + Team", tasks: "Full E2E Regression (Keycloak Auth, Scope 1–3, Dashboard, Import Excel, TGO/ISO/GreenOffice Export) + EXPLAIN ANALYZE จูน Index", deliv: "E2E ผ่านครบ & Latency ผ่านเกณฑ์" },
-      { day: "Day 24", phase: "P5", owner: "AkeEE + Dong + Infra", tasks: "Dress Rehearsal (ซ้อม Cutover จับเวลาจริงบน Staging/AWS): ซ้อม Freeze → Dump/Load → App Switch → Smoke Test + ทดสอบ Rollback", deliv: "Cutover Runbook + Downtime Estimate" },
-      { day: "Day 25", phase: "P5", owner: "All Team", tasks: "Production Cutover ตาม Runbook, Monitor logs/metrics และคง MSSQL Read-Only Snapshot ไว้ 7 วันสำหรับ Rollback ฉุกเฉิน", deliv: "Carbonform Live on PostgreSQL 🎉" }
+      { day: "Day 23", phase: "P5", owner: "AkeEE + Team", tasks: "Promote ขึ้น UAT PG: รัน Goose Schema + ย้ายข้อมูล bufferbox_uat → UAT PG, รัน Full E2E Regression (Keycloak Auth, Scope 1–3, Import Excel, TGO/ISO/GreenOffice Export) + จูน Index", deliv: "UAT PG ผ่าน E2E ครบ & PO Sign-off" },
+      { day: "Day 24", phase: "P5", owner: "AkeEE + Dong + Infra", tasks: "Dress Rehearsal (ซ้อม Cutover จับเวลาจริงบน UAT PG) + เตรียม PROD PG Baseline + Backup/Snapshot bufferbox_prod ล่วงหน้า", deliv: "Cutover Runbook + PROD PG Ready" },
+      { day: "Day 25", phase: "P5", owner: "All Team", tasks: "PROD Cutover (bufferbox_prod → PROD PG) ตาม Runbook, ตรวจ Parity Checksum + Monitor logs/metrics และคง MSSQL Read-Only Snapshot ไว้ 7 วัน", deliv: "Carbonform PROD Live on PostgreSQL 🎉" }
     ];
 
     const PHASE_LABEL = { P1: "PHASE 1", P2: "PHASE 2", P3: "PHASE 3", P4: "PHASE 4", P5: "PHASE 5" };

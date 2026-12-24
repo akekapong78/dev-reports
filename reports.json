@@ -24,7 +24,7 @@
       "project": "carbonform",
       "feature": "Database Migration",
       "title": "MSSQL → PostgreSQL 25-Day Action Plan (Jan 2027 AWS)",
-      "subtitle": "Day-by-day execution roadmap (25 working days / 5 phases), Dev Sandbox rehearsal strategy, team pre-requisites, and Go/No-Go cutover gates.",
+      "subtitle": "Day-by-day execution roadmap (25 working days / 5 phases) across DEV, UAT, and PROD PostgreSQL DBs, team pre-requisites, and Go/No-Go cutover gates.",
       "date": "2026-12-24",
       "status": "Ready for Team",
       "tags": ["MSSQL", "PostgreSQL", "Action Plan", "AWS Jan 2027", "25 Days", "Cutover"],
