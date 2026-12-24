@@ -20,6 +20,23 @@
   ],
   "reports": [
     {
+      "id": "carbonform-pg-25day-action-plan",
+      "project": "carbonform",
+      "feature": "Database Migration",
+      "title": "MSSQL → PostgreSQL 25-Day Action Plan (Jan 2027 AWS)",
+      "subtitle": "Day-by-day execution roadmap (25 working days / 5 phases), Dev Sandbox rehearsal strategy, team pre-requisites, and Go/No-Go cutover gates.",
+      "date": "2026-12-24",
+      "status": "Ready for Team",
+      "tags": ["MSSQL", "PostgreSQL", "Action Plan", "AWS Jan 2027", "25 Days", "Cutover"],
+      "path": "reports/carbonform/2026-12-24-mssql-to-postgresql-action-plan.html",
+      "metrics": {
+        "working_days": 25,
+        "phases": 5,
+        "db_routines": 44,
+        "go_modules": 21
+      }
+    },
+    {
       "id": "coremindcode-install-guide",
       "project": "coremindcode",
       "feature": "Training & Onboarding",
