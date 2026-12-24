@@ -16,9 +16,34 @@
       "badge": "PEA // CORE",
       "color": "#10b981",
       "description": "GHG Accounting & Carbon Management Platform (Go + .NET + Next.js)"
+    },
+    {
+      "id": "ghg",
+      "name": "GHG Platform",
+      "badge": "PEA // GHG",
+      "color": "#fbbf24",
+      "description": "PEA GHG Platform (ghg-main-go-be + ghg-main-dotnet-be + ghg-main-fe + Vault/Helm)"
     }
   ],
   "reports": [
+    {
+      "id": "ghg-pg-15day-action-plan",
+      "project": "ghg",
+      "feature": "Database Migration",
+      "title": "GHG Platform: MSSQL → PostgreSQL 15-Day Action Plan (DEV / UAT / PROD)",
+      "subtitle": "15-day execution plan reusing Carbonform PG baseline across 9 Go modules, 14 .NET repo files, 45 Goose migrations, and Vault/Helm DEV/UAT/PROD.",
+      "date": "2026-12-24",
+      "status": "Ready for Team",
+      "tags": ["GHG", "MSSQL", "PostgreSQL", "DEV/UAT/PROD", "15 Days", "Vault"],
+      "path": "reports/ghg/2026-12-24-mssql-to-postgresql-action-plan.html",
+      "metrics": {
+        "working_days": 15,
+        "phases": 4,
+        "go_modules": 9,
+        "dotnet_repos": 14,
+        "goose_files": 45
+      }
+    },
     {
       "id": "carbonform-pg-25day-action-plan",
       "project": "carbonform",

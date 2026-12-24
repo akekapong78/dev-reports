@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GHG Platform // MSSQL → PostgreSQL Migration Action Plan (DEV / UAT / PROD)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #07080d;
+      --surface: rgba(15, 18, 28, 0.78);
+      --surface-2: rgba(24, 28, 44, 0.85);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f4f4f5;
+      --muted: #9ca3af;
+      --cyan: #38bdf8;
+      --emerald: #10b981;
+      --violet: #a78bfa;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', 'Noto Sans Thai', sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 26px 26px;
+    }
+
+    .bg-glow {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(650px circle at 10% 10%, rgba(251, 191, 36, 0.11), transparent 60%),
+        radial-gradient(550px circle at 90% 25%, rgba(56, 189, 248, 0.10), transparent 60%),
+        radial-gradient(600px circle at 50% 90%, rgba(16, 185, 129, 0.08), transparent 60%);
+      pointer-events: none;
+    }
+
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(18px);
+      background: rgba(7, 8, 13, 0.82);
+      border-bottom: 1px solid var(--border);
+      padding: 0.85rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .nav-left { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+
+    .back-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--amber);
+      text-decoration: none;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: rgba(251, 191, 36, 0.08);
+      padding: 0.38rem 0.75rem;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+
+    .back-btn:hover { background: rgba(251, 191, 36, 0.18); }
+
+    .nav-title { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--muted); }
+    .nav-controls { display: flex; align-items: center; gap: 0.5rem; }
+
+    .mode-btn, .slide-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 0.35rem 0.7rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .mode-btn.active { border-color: var(--amber); color: var(--amber); background: rgba(251, 191, 36, 0.1); }
+
+    .container { max-width: 1220px; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
+
+    .slide {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 1.75rem;
+      backdrop-filter: blur(14px);
+    }
+
+    body.slide-mode .slide { display: none; }
+    body.slide-mode .slide.active-slide { display: block; }
+
+    .slide-kicker {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      color: var(--amber);
+      margin-bottom: 0.45rem;
+    }
+
+    h1 { font-size: clamp(1.7rem, 3vw, 2.35rem); font-weight: 700; margin-bottom: 0.65rem; }
+    h2 { font-size: clamp(1.3rem, 2.2vw, 1.7rem); font-weight: 600; margin-bottom: 0.75rem; }
+    h3 { font-size: 1.05rem; font-weight: 600; margin-bottom: 0.5rem; color: var(--cyan); }
+    p.lead { color: #d1d5db; font-size: 0.96rem; margin-bottom: 1.25rem; }
+
+    .callout {
+      border-left: 3px solid var(--amber);
+      background: rgba(251, 191, 36, 0.08);
+      padding: 0.95rem 1.15rem;
+      border-radius: 0 10px 10px 0;
+      margin: 1rem 0 1.4rem;
+      font-size: 0.92rem;
+      color: #fef3c7;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 0.9rem;
+      margin: 1.2rem 0 1.5rem;
+    }
+
+    .kpi-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.1rem;
+    }
+
+    .kpi-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--amber);
+    }
+
+    .kpi-label { font-size: 0.78rem; color: var(--muted); margin-top: 0.2rem; }
+
+    .two-col, .three-col {
+      display: grid;
+      gap: 1.1rem;
+      margin-top: 1rem;
+    }
+    .two-col { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .three-col { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+
+    .box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.15rem 1.25rem;
+    }
+
+    .box ul { padding-left: 1.15rem; font-size: 0.88rem; color: #d1d5db; }
+    .box li { margin-bottom: 0.45rem; }
+
+    .table-wrap { overflow-x: auto; margin-top: 1rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 0.75rem 0.85rem; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .badge {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      padding: 0.18rem 0.5rem;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .badge-p1 { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3); }
+    .badge-p2 { background: rgba(167, 139, 250, 0.16); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, 0.3); }
+    .badge-p3 { background: rgba(251, 191, 36, 0.16); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.3); }
+    .badge-p4 { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.3); }
+
+    .day-pill { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--amber); white-space: nowrap; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8em;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 0.12rem 0.38rem;
+      border-radius: 4px;
+      color: #fde68a;
+    }
+
+    .filter-bar { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1rem 0; }
+    .filter-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      padding: 0.38rem 0.78rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .filter-btn.active { border-color: var(--amber); color: var(--amber); background: rgba(251, 191, 36, 0.12); }
+
+    .diagram-wrap {
+      position: relative;
+      background: rgba(8, 10, 18, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      overflow-x: auto;
+      cursor: zoom-in;
+    }
+
+    .diagram-hint {
+      position: absolute;
+      top: 0.6rem;
+      right: 0.8rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+    }
+
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(3, 4, 8, 0.92);
+      backdrop-filter: blur(8px);
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+    .modal.open { display: flex; }
+    .modal-inner {
+      position: relative;
+      width: 95vw;
+      height: 88vh;
+      background: #0b0e17;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.5rem;
+      overflow: auto;
+    }
+    .modal-close {
+      position: absolute;
+      top: 0.9rem;
+      right: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 0.35rem 0.75rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <nav class="nav">
+    <div class="nav-left">
+      <a class="back-btn" href="../../index.html">← DEV // REPORTS</a>
+      <span class="nav-title">GHG PLATFORM // MSSQL → POSTGRESQL ACTION PLAN</span>
+    </div>
+    <div class="nav-controls">
+      <button class="mode-btn active" id="btn-scroll">SCROLL</button>
+      <button class="mode-btn" id="btn-slide">SLIDE</button>
+      <button class="slide-btn" id="prev-slide">◀</button>
+      <span class="nav-title" id="slide-counter">1 / 5</span>
+      <button class="slide-btn" id="next-slide">▶</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <!-- SLIDE 1: EXECUTIVE SUMMARY -->
+    <section class="slide active-slide" data-slide="1">
+      <div class="slide-kicker">01 // GHG PLATFORM — DATABASE MIGRATION ACTION PLAN</div>
+      <h1>GHG Platform: MSSQL → PostgreSQL 15-Day Action Plan</h1>
+      <p class="lead">แผนย้ายฐานข้อมูลโปรเจกต์ <strong>GHG Platform</strong> (<code>ghg-main-go-be</code> + <code>ghg-main-dotnet-be</code> + <code>ghg-main-fe</code> + <code>ghg-deployment</code>) จาก MSSQL ไปยัง PostgreSQL 16+ ครบทั้ง <strong>3 Environments (DEV / UAT / PROD)</strong> โดย <strong>Reuse PL/pgSQL &amp; Driver Patterns จาก Carbonform</strong></p>
+
+      <div class="callout">
+        <strong>📌 Strategic Advantage (Reuse from Carbonform):</strong> จากการตรวจโค้ดจริงของ GHG พบว่าใช้โครงสร้างฐานข้อมูลและ Goose/Dapper/sqlx ตระกูลเดียวกับ Carbonform แต่มีขนาดเล็กกว่าครึ่งหนึ่ง (<strong>9 Go modules</strong> เทียบกับ 21 ของ Carbonform และ <strong>45 Goose files</strong> เทียบกับ 74) ดังนั้นเมื่อ Carbonform แปลงชุด PL/pgSQL และ Driver ผ่านแล้ว GHG จะสามารถพอร์ตตามได้ใน <strong>15 วันทำการ (3 สัปดาห์)</strong>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-val">15 Days</div>
+          <div class="kpi-label">ระยะเวลารวม (4 Phases)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">9 Modules</div>
+          <div class="kpi-label">Go BE internal/mssql (25 SP refs)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">14 Repos</div>
+          <div class="kpi-label">.NET BE Repositories (13 SP refs)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">45 Files</div>
+          <div class="kpi-label">Goose Migrations (18 SPs)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">3 Envs</div>
+          <div class="kpi-label">DEV / UAT / PROD (Vault + Helm)</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Phase</th>
+              <th>ชื่อเฟส</th>
+              <th>ระยะเวลา</th>
+              <th>ช่วงวัน</th>
+              <th>เป้าหมายหลัก (Exit Criteria)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge badge-p1">PHASE 1</span></td>
+              <td><strong>3-Env PG Setup &amp; Schema Port</strong></td>
+              <td><strong>4 วัน</strong></td>
+              <td>Day 1 – 4</td>
+              <td>DEV / UAT PG พร้อมใช้ + แปลง 45 Goose Migrations &amp; Routines ผ่าน 100%</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-p2">PHASE 2</span></td>
+              <td><strong>Go BE &amp; .NET BE Refactoring</strong></td>
+              <td><strong>5 วัน</strong></td>
+              <td>Day 5 – 9</td>
+              <td>Go BE (9 modules, <code>pgx/v5</code>) และ .NET BE (14 repos, <code>Npgsql</code>) Build ผ่าน</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-p3">PHASE 3</span></td>
+              <td><strong>DEV Data Migration &amp; Parity</strong></td>
+              <td><strong>3 วัน</strong></td>
+              <td>Day 10 – 12</td>
+              <td>ย้ายข้อมูล DEV MSSQL → DEV PG + Checksum, SP Parity &amp; Smoke Test ตรง 100%</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-p4">PHASE 4</span></td>
+              <td><strong>UAT Sign-off &amp; PROD Cutover</strong></td>
+              <td><strong>3 วัน</strong></td>
+              <td>Day 13 – 15</td>
+              <td>UAT PG E2E ผ่าน + ซ้อม Drill + PROD PG Cutover &amp; 7-Day Rollback Gate</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: GANTT TIMELINE -->
+    <section class="slide" data-slide="2">
+      <div class="slide-kicker">02 // MASTER TIMELINE (15 WORKING DAYS — POST CARBONFORM)</div>
+      <h2>4-Phase Execution Schedule (GHG Platform)</h2>
+      <p class="lead">เริ่มดำเนินการต่อจาก Carbonform Phase 2–3 เพื่อให้สามารถนำ PL/pgSQL Functions และ Pattern การแก้ Go/Dapper มาใช้ซ้ำได้ทันที ลดความเสี่ยงและเวลาทำงานซ้ำ</p>
+      <div class="diagram-wrap" onclick="openZoom(this)">
+        <span class="diagram-hint">CLICK TO ZOOM</span>
+        <pre class="mermaid">
+gantt
+  title GHG Platform MSSQL to PostgreSQL — 15 Working Days Plan
+  dateFormat  YYYY-MM-DD
+  axisFormat  %d %b
+
+  section Phase 1 - Setup & Schema (4d)
+  D1 - Setup DEV & UAT PG16 + Audit Env      :p1d1, 2027-01-25, 1d
+  D2 - Port 45 Goose Schema Migrations       :p1d2, after p1d1, 1d
+  D3 - Port 18 SPs & Shared Baseline         :p1d3, after p1d2, 1d
+  D4 - Verify All Routines on DEV PG         :p1d4, after p1d3, 1d
+
+  section Phase 2 - Backend Refactor (5d)
+  D5 - Go BE pgx Driver & Config Update      :p2a, after p1d4, 1d
+  D6-7 - Go BE 9 Modules Query Migration     :p2b, after p2a, 2d
+  D8-9 - .NET BE Npgsql & 14 Repos Refactor  :p2c, after p2b, 2d
+
+  section Phase 3 - DEV Data & Parity (3d)
+  D10 - pgloader DEV Dry-Run & Sequence Fix  :p3a, after p2c, 1d
+  D11 - Row Count, Decimal & UTF-8 Parity    :p3b, after p3a, 1d
+  D12 - SP Parity & DEV Full-Stack Smoke     :p3c, after p3b, 1d
+
+  section Phase 4 - UAT & PROD Cutover (3d)
+  D13 - UAT PG Migration & E2E Regression    :p4a, after p3c, 1d
+  D14 - Cutover Drill on UAT + PROD Prep     :p4b, after p4a, 1d
+  D15 - PROD PG Cutover & Hypercare          :milestone, p4c, after p4b, 1d
+        </pre>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: DAY-BY-DAY BREAKDOWN -->
+    <section class="slide" data-slide="3">
+      <div class="slide-kicker">03 // DAY-BY-DAY ACTIONABLE BREAKDOWN</div>
+      <h2>แผนงานรายวัน (Day 1 – Day 15)</h2>
+      <p class="lead">รายละเอียดงานแต่ละวันของโปรเจกต์ GHG สามารถกรองดูตาม Phase ได้</p>
+
+      <div class="filter-bar" id="phase-filters">
+        <button class="filter-btn active" data-filter="ALL">ALL (15 DAYS)</button>
+        <button class="filter-btn" data-filter="P1">PHASE 1 (4d)</button>
+        <button class="filter-btn" data-filter="P2">PHASE 2 (5d)</button>
+        <button class="filter-btn" data-filter="P3">PHASE 3 (3d)</button>
+        <button class="filter-btn" data-filter="P4">PHASE 4 (3d)</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:90px;">Day</th>
+              <th style="width:105px;">Phase</th>
+              <th style="width:130px;">Owner</th>
+              <th>งานที่ต้องทำ (Tasks)</th>
+              <th>ผลลัพธ์ (Deliverable / Done Criteria)</th>
+            </tr>
+          </thead>
+          <tbody id="days-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: 3-TIER ENVIRONMENTS & DEPLOYMENT -->
+    <section class="slide" data-slide="4">
+      <div class="slide-kicker">04 // 3-TIER ENVIRONMENTS (DEV / UAT / PROD)</div>
+      <h2>แผนจัดการฐานข้อมูล &amp; Vault/Helm ทั้ง 3 Environments</h2>
+      <p class="lead">อ้างอิงจากโครงสร้างจริงใน <code>ghg-deployment</code> (<code>values.dev.yml</code>, <code>values.uat.yml</code>, <code>values.prod.yml</code>)</p>
+
+      <div class="three-col">
+        <div class="box">
+          <h3>🧪 1. DEV Environment</h3>
+          <ul>
+            <li><strong>Host:</strong> <code>ghg-dev.pea.co.th</code> (Replicas: 1)</li>
+            <li><strong>Vault Secret:</strong> <code>ghg/dev/api/ghg-main-go-be-secret</code> &amp; <code>ghg-main-dotnet-be-secret</code></li>
+            <li><strong>Action:</strong> อัปเดต Connection String เป็น <code>postgres://</code> ใน Vault Dev, รัน Goose 45 files + Parity Check ก่อน promote</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>🧭 2. UAT Environment</h3>
+          <ul>
+            <li><strong>Host:</strong> <code>ghg-uat.pea.co.th</code> (Tag: <code>uat-v*</code>)</li>
+            <li><strong>Vault Secret:</strong> <code>ghg/uat/api/ghg-main-go-be-secret</code> &amp; <code>ghg-main-dotnet-be-secret</code></li>
+            <li><strong>Action:</strong> ย้ายข้อมูล UAT MSSQL → UAT PG, รัน E2E + ให้ทีม/PO ตรวจ Report (<code>TGOReport</code>, <code>GreenOffice</code>, <code>GHGReport</code>) และซ้อม Cutover Drill</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>🚀 3. PROD Environment</h3>
+          <ul>
+            <li><strong>Host:</strong> <code>ghg-prod.pea.co.th</code> (Replicas: 2 + HPA)</li>
+            <li><strong>Vault Secret:</strong> <code>ghg/prod/api/ghg-main-go-be-secret</code> &amp; <code>ghg-main-dotnet-be-secret</code></li>
+            <li><strong>Action:</strong> Snapshot PROD MSSQL ก่อน Cutover, อัปเดต Vault Prod, สลับ Traffic + เก็บ Read-Only MSSQL ไว้ 7 วัน</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="two-col" style="margin-top:1.1rem;">
+        <div class="box">
+          <h3>📦 Go BE Scope (9 Modules / Port 5053)</h3>
+          <ul>
+            <li><code>address</code>, <code>company</code>, <code>dashboard</code>, <code>importtransaction</code>, <code>objectstore</code>, <code>subscription</code>, <code>timewindow</code>, <code>transaction</code>, <code>zone</code></li>
+            <li>เปลี่ยน <code>go-mssqldb v0.12.3</code> → <code>pgx/v5/stdlib</code> และแก้ <strong>25 จุด</strong> ที่เรียก <code>EXEC / usp_ / fn_</code></li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>📄 .NET BE Scope (14 Repo Files / Port 8080)</h3>
+          <ul>
+            <li><code>CompanyRepository</code>, <code>ExportTemplateRepository</code>, <code>GHGReportRepository</code>, <code>GreenOfficeRepository</code>, <code>SignificantRepository</code>, <code>TGOReportRepository</code>, <code>UserRepository</code>, <code>RedisSessionRepository</code></li>
+            <li>เปลี่ยน <code>Microsoft.Data.SqlClient 6.1.1</code> → <code>Npgsql</code>, แก้ <strong>13 จุด</strong> ที่เรียก SP/UDF และเช็ก EF Core 9 + Dapper column casing</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: RISKS & GO/NO-GO -->
+    <section class="slide" data-slide="5">
+      <div class="slide-kicker">05 // RISK MITIGATION &amp; GO/NO-GO GATES</div>
+      <h2>จุดเสี่ยงเฉพาะของ GHG &amp; เกณฑ์ผ่านขึ้น Production</h2>
+      <div class="two-col">
+        <div class="box">
+          <h3>⚠️ จุดเสี่ยงที่ต้องระวังเป็นพิเศษใน GHG</h3>
+          <ul>
+            <li><strong>Base Schema ที่อยู่นอก 45 Goose Files:</strong> ใน <code>migrations/</code> ของ GHG มี 18 SP <code>ALTER</code> แต่ยังไม่มี baseline SQL ของบางตาราง/UDF เดิม — ต้อง dump schema จาก MSSQL จริงมาเทียบก่อนรัน Goose บน PG</li>
+            <li><strong>EF Core 9 + Dapper Co-existence (.NET BE):</strong> GHG ใช้ทั้ง <code>EntityFrameworkCore 9.0.8</code> และ <code>Dapper 2.1.66</code> ต้องเปลี่ยนทั้ง <code>Npgsql.EntityFrameworkCore.PostgreSQL</code> และ Raw SQL Dapper</li>
+            <li><strong>Dashboard Cache &amp; Redis Session:</strong> Prod เปิด <code>DASHBOARD_CACHE_ENABLED=true</code> ต้อง flush Redis cache หลังสลับ DB เพื่อไม่ให้ค้างข้อมูลเก่า</li>
+            <li><strong>Drift ระหว่าง Carbonform ↔ GHG:</strong> ใช้ skill <code>ghg-sync-carbonform</code> ตรวจความต่างของ SP/Query ก่อนพอร์ตเพื่อไม่ให้ตกฟีเจอร์เฉพาะของ GHG</li>
+          </ul>
+        </div>
+        <div class="box">
+          <h3>🛡️ Go / No-Go Checklist ก่อน Cutover</h3>
+          <ul>
+            <li>✅ <strong>Schema &amp; Routine Parity:</strong> 45 Goose Migrations + Base Schema + 18 SPs รันสะอาดบน PG ทั้ง DEV/UAT/PROD</li>
+            <li>✅ <strong>Data Parity:</strong> Row count + ยอดรวม <code>DECIMAL</code> + ภาษาไทย UTF-8 ตรงกับ MSSQL 100%</li>
+            <li>✅ <strong>Vault Secrets Verified:</strong> ตรวจครบทุก secret path ใน <code>ghg/{dev,uat,prod}/api/*</code></li>
+            <li>✅ <strong>Full E2E Pass:</strong> Go BE (5053) + .NET BE (8080) + Next.js FE + Report Exports ผ่านบน UAT PG</li>
+            <li>✅ <strong>Rollback Ready:</strong> เก็บ MSSQL Read-Only Snapshot ไว้ <strong>7 วัน</strong> หลัง Cutover</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Zoom Modal -->
+  <div class="modal" id="zoom-modal" onclick="closeZoom(event)">
+    <div class="modal-inner" onclick="event.stopPropagation()">
+      <button class="modal-close" onclick="closeZoom()">ESC / CLOSE ✕</button>
+      <div id="zoom-target" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;"></div>
+    </div>
+  </div>
+
+  <script>
+    const DAYS_PLAN = [
+      // Phase 1 (4 days)
+      { day: "Day 1", phase: "P1", owner: "AkeEE + Infra", tasks: "ติดตั้ง PostgreSQL 16+ แยก DEV PG & UAT PG, จองสเปก PROD PG, ตั้งค่า UTF-8/extensions และ dump schema จริงจาก MSSQL (รวม base tables/triggers/UDFs นอก Goose)", deliv: "DEV & UAT PG พร้อม + Full MSSQL Schema Dump" },
+      { day: "Day 2", phase: "P1", owner: "AkeEE", tasks: "แปลง 45 Goose Migration files ของ ghg-main-go-be + Base Schema เป็น PostgreSQL syntax (UUID, BOOLEAN, TEXT, TIMESTAMPTZ, IDENTITY)", deliv: "Goose Schema 45 files รันบน DEV PG ผ่าน" },
+      { day: "Day 3", phase: "P1", owner: "AkeEE", tasks: "พอร์ต 18 Stored Procedures ใน migrations และ UDF/Views พื้นฐานจาก Carbonform PG Baseline มาปรับให้ตรงกับ schema ของ GHG", deliv: "PL/pgSQL Functions ครบชุดบน DEV PG" },
+      { day: "Day 4", phase: "P1", owner: "AkeEE", tasks: "ทดสอบรัน Goose ตั้งแต่ต้นจนจบ (Clean DB) บน DEV PG + ตรวจ constraint/index และเตรียม Unified Baseline", deliv: "DEV PG Schema & Routines ผ่าน 100%" },
+
+      // Phase 2 (5 days)
+      { day: "Day 5", phase: "P2", owner: "AkeEE", tasks: "Go BE: เปลี่ยน go-mssqldb → pgx/v5/stdlib ใน go.mod, ปรับ config & connection string เป็น postgres:// และปรับ pgconn.PgError", deliv: "ghg-main-go-be Connect DEV PG สำเร็จ" },
+      { day: "Day 6", phase: "P2", owner: "AkeEE", tasks: "Go BE Modules Batch 1 (5 modules: address, company, dashboard, importtransaction, objectstore) แปลง query & SP calls", deliv: "5 Go Modules compile & test ผ่าน" },
+      { day: "Day 7", phase: "P2", owner: "AkeEE", tasks: "Go BE Modules Batch 2 (4 modules: subscription, timewindow, transaction, zone) + รัน go test ./... & build", deliv: "ครบ 9 Go Modules (25 SP refs) + Build ผ่าน" },
+      { day: "Day 8", phase: "P2", owner: "AkeEE", tasks: ".NET BE: เปลี่ยน Microsoft.Data.SqlClient → Npgsql + เพิ่ม Npgsql.EntityFrameworkCore.PostgreSQL สำหรับ EF Core 9", deliv: "ghg-main-dotnet-be Connect DEV PG สำเร็จ" },
+      { day: "Day 9", phase: "P2", owner: "AkeEE", tasks: ".NET BE: แก้ Dapper Raw SQL, 13 SP/FN refs และ column casing ใน 14 Repository files (TGOReport, GHGReport, GreenOffice, Significant, ฯลฯ)", deliv: "ครบ 14 .NET Repo files + dotnet build ผ่าน" },
+
+      // Phase 3 (3 days)
+      { day: "Day 10", phase: "P3", owner: "AkeEE", tasks: "รัน pgloader ย้ายข้อมูล DEV MSSQL → DEV PG + รันสคริปต์ reset Sequences ทุกตารางให้ตรง MAX(id)", deliv: "ข้อมูล DEV อยู่ใน PG ครบทุกตาราง" },
+      { day: "Day 11", phase: "P3", owner: "AkeEE", tasks: "รัน Checksum Audit เทียบ MSSQL vs PG: Row Count, DECIMAL precision, NULL handling และภาษาไทย UTF-8", deliv: "DEV Data Parity Report ตรง 100%" },
+      { day: "Day 12", phase: "P3", owner: "AkeEE + Dong", tasks: "SP Output Parity + Full-Stack DEV Smoke Test (ghg-main-fe + Go BE 5053 + .NET BE 8080 + Redis) + อัปเดต Vault Dev", deliv: "DEV Full-Stack รันบน PG ได้สมบูรณ์" },
+
+      // Phase 4 (3 days)
+      { day: "Day 13", phase: "P4", owner: "AkeEE + Team", tasks: "Promote ขึ้น UAT PG (ghg-uat.pea.co.th): อัปเดต Vault UAT, ย้ายข้อมูล UAT MSSQL → UAT PG, รัน Full E2E + Export Reports", deliv: "UAT PG ผ่าน E2E ครบ & PO Sign-off" },
+      { day: "Day 14", phase: "P4", owner: "AkeEE + Dong + Infra", tasks: "ซ้อม Cutover Drill จับเวลาจริงบน UAT + เตรียม PROD PG Baseline + Snapshot PROD MSSQL & ตรวจ Vault Prod", deliv: "Cutover Runbook + PROD PG Ready" },
+      { day: "Day 15", phase: "P4", owner: "All Team", tasks: "PROD Cutover (ghg-prod.pea.co.th), Flush Redis Dashboard Cache, Monitor Replicas/HPA และคง MSSQL Snapshot 7 วัน", deliv: "GHG PROD Live on PostgreSQL 🎉" }
+    ];
+
+    const PHASE_LABEL = { P1: "PHASE 1", P2: "PHASE 2", P3: "PHASE 3", P4: "PHASE 4" };
+    const PHASE_BADGE = { P1: "badge-p1", P2: "badge-p2", P3: "badge-p3", P4: "badge-p4" };
+
+    function renderDays(filter = 'ALL') {
+      const tbody = document.getElementById('days-tbody');
+      const rows = filter === 'ALL' ? DAYS_PLAN : DAYS_PLAN.filter(d => d.phase === filter);
+      tbody.innerHTML = rows.map(d => `
+        <tr>
+          <td class="day-pill">${d.day}</td>
+          <td><span class="badge ${PHASE_BADGE[d.phase]}">${PHASE_LABEL[d.phase]}</span></td>
+          <td><code>${d.owner}</code></td>
+          <td>${d.tasks}</td>
+          <td style="color:#a7f3d0;">${d.deliv}</td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('phase-filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('.filter-btn');
+      if (!btn) return;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderDays(btn.dataset.filter);
+    });
+
+    renderDays('ALL');
+
+    let currentSlide = 1;
+    const slides = document.querySelectorAll('.slide');
+    const totalSlides = slides.length;
+
+    function updateSlide() {
+      slides.forEach(s => s.classList.remove('active-slide'));
+      slides[currentSlide - 1].classList.add('active-slide');
+      document.getElementById('slide-counter').textContent = `${currentSlide} / ${totalSlides}`;
+    }
+
+    document.getElementById('btn-scroll').addEventListener('click', () => {
+      document.body.classList.remove('slide-mode');
+      document.getElementById('btn-scroll').classList.add('active');
+      document.getElementById('btn-slide').classList.remove('active');
+    });
+
+    document.getElementById('btn-slide').addEventListener('click', () => {
+      document.body.classList.add('slide-mode');
+      document.getElementById('btn-slide').classList.add('active');
+      document.getElementById('btn-scroll').classList.remove('active');
+      updateSlide();
+    });
+
+    document.getElementById('prev-slide').addEventListener('click', () => {
+      if (currentSlide > 1) { currentSlide--; updateSlide(); }
+    });
+
+    document.getElementById('next-slide').addEventListener('click', () => {
+      if (currentSlide < totalSlides) { currentSlide++; updateSlide(); }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeZoom();
+      if (!document.body.classList.contains('slide-mode')) return;
+      if (e.key === 'ArrowRight' && currentSlide < totalSlides) { currentSlide++; updateSlide(); }
+      if (e.key === 'ArrowLeft' && currentSlide > 1) { currentSlide--; updateSlide(); }
+    });
+
+    mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+    mermaid.run();
+
+    function openZoom(wrap) {
+      const svg = wrap.querySelector('svg');
+      if (!svg) return;
+      const clone = svg.cloneNode(true);
+      clone.style.width = '100%';
+      clone.style.height = '100%';
+      clone.style.maxWidth = '100%';
+      clone.style.maxHeight = '100%';
+      const serialized = new XMLSerializer().serializeToString(clone);
+      document.getElementById('zoom-target').innerHTML = serialized;
+      document.getElementById('zoom-modal').classList.add('open');
+    }
+
+    function closeZoom() {
+      document.getElementById('zoom-modal').classList.remove('open');
+    }
+  </script>
+</body>
+</html>
