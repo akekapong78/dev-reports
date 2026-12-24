@@ -574,31 +574,31 @@ gantt
   dateFormat  YYYY-MM-DD
   axisFormat  %d %b
 
-  section Phase 1: Sandbox & Audit (3d)
-  D1: Setup PG16 Sandbox + Backup MSSQL        :p1d1, 2027-01-04, 1d
-  D2: Audit 13 Unreferenced SPs & Agent Jobs   :p1d2, after p1d1, 1d
-  D3: Setup pgloader + Routine Dependency Map  :p1d3, after p1d2, 1d
+  section Phase 1 - Sandbox & Audit (3d)
+  D1 - Setup PG16 Sandbox + Backup MSSQL        :p1d1, 2027-01-04, 1d
+  D2 - Audit 13 Unreferenced SPs & Agent Jobs   :p1d2, after p1d1, 1d
+  D3 - Setup pgloader + Routine Dependency Map  :p1d3, after p1d2, 1d
 
-  section Phase 2: Schema & Routines (8d)
-  D4-5: Convert 74 Goose Schema Migrations     :p2a, after p1d3, 2d
-  D6-7: Convert 11 Views & Functions (TVF/FN)  :p2b, after p2a, 2d
-  D8-9: Convert 9 Triggers (NEW/OLD)           :p2c, after p2b, 2d
-  D10-11: Convert 24 SPs + Unified Baseline    :p2d, after p2c, 2d
+  section Phase 2 - Schema & Routines (8d)
+  D4-5 - Convert 74 Goose Schema Migrations     :p2a, after p1d3, 2d
+  D6-7 - Convert 11 Views & Functions (TVF/FN)  :p2b, after p2a, 2d
+  D8-9 - Convert 9 Triggers (NEW/OLD)           :p2c, after p2b, 2d
+  D10-11 - Convert 24 SPs + Unified Baseline    :p2d, after p2c, 2d
 
-  section Phase 3: Backend Refactor (7d)
-  D12-13: Go BE Driver (pgx/v5) & Error Fix    :p3a, after p2d, 2d
-  D14-16: Go BE 21 Modules Query Migration     :p3b, after p3a, 3d
-  D17-18: .NET BE (Npgsql) + 7 Repositories    :p3c, after p3b, 2d
+  section Phase 3 - Backend Refactor (7d)
+  D12-13 - Go BE Driver (pgx/v5) & Error Fix    :p3a, after p2d, 2d
+  D14-16 - Go BE 21 Modules Query Migration     :p3b, after p3a, 3d
+  D17-18 - .NET BE (Npgsql) + 7 Repositories    :p3c, after p3b, 2d
 
-  section Phase 4: Data & Parity (4d)
-  D19: pgloader Dry-Run + Sequence Reset       :p4a, after p3c, 1d
-  D20: Row Count, Decimal & Thai UTF-8 Audit   :p4b, after p4a, 1d
-  D21-22: SP I/O Parity + Dev Full Stack Smoke :p4c, after p4b, 2d
+  section Phase 4 - Data & Parity (4d)
+  D19 - pgloader Dry-Run + Sequence Reset       :p4a, after p3c, 1d
+  D20 - Row Count, Decimal & Thai UTF-8 Audit   :p4b, after p4a, 1d
+  D21-22 - SP I/O Parity + Dev Full Stack Smoke :p4c, after p4b, 2d
 
-  section Phase 5: UAT & PROD Cutover (3d)
-  D23: UAT PG Migration & Full E2E Regression  :p5a, after p4c, 1d
-  D24: Dress Rehearsal (UAT Drill + PROD Prep) :p5b, after p5a, 1d
-  D25: PROD PG Cutover & Hypercare             :milestone, p5c, after p5b, 1d
+  section Phase 5 - UAT & PROD Cutover (3d)
+  D23 - UAT PG Migration & Full E2E Regression  :p5a, after p4c, 1d
+  D24 - Dress Rehearsal (UAT Drill + PROD Prep) :p5b, after p5a, 1d
+  D25 - PROD PG Cutover & Hypercare             :milestone, p5c, after p5b, 1d
         </pre>
       </div>
     </section>
